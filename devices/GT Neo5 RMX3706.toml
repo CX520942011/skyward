@@ -44,6 +44,5 @@ service = "android.hardware.wifi.supplicant@1.4::ISupplicant/default"
 probe = "http://connectivitycheck.gstatic.com/generate_204"
 
 [haptics]
-resonance = 170.0
-q_factor = 24.5
-enabled = true
+resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
+strength = { lightest = 0.25, strongest = 0.75 }
