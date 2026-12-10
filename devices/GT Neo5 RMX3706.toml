@@ -48,7 +48,7 @@ resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
 strength = { lightest = 0.25, strongest = 0.75 }
 
 [stock]
-version = "placeholder"
-package = "https://example.com/placeholder.zip"
-recovery = "placeholderhash00000000000000000000000000000000000000000000000000000000000000"
+version = "v0.5.2"
+package = "https://github.com/CX520942011/skyward/releases/download/v0.5.2/recovery.GT.Neo5.RMX3706.img"
+recovery = "9a50efadf550729d6d343241f30150f598288632280c0d630befe2f0a71f18cb"
 
