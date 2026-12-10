@@ -46,3 +46,9 @@ probe = "http://connectivitycheck.gstatic.com/generate_204"
 [haptics]
 resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
 strength = { lightest = 0.25, strongest = 0.75 }
+
+[stock]
+version = "placeholder"
+package = "https://example.com/placeholder.zip"
+recovery = "placeholderhash00000000000000000000000000000000000000000000000000000000000000"
+
