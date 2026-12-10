@@ -1,5 +1,4 @@
 name: Build
-
 # Every push is linted and tested, and the recovery is built for every
 # device in devices/, each image zipped. A tag starting with v publishes
 # those zips as a release, each shown as the phone it is for. Run by hand,
@@ -14,17 +13,13 @@ on:
         description: The codename of the one device to build for; every device when empty
         required: false
         default: ""
-
 permissions:
   contents: read
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
-
 env:
   CARGO_TERM_COLOR: always
-
 jobs:
   # A release goes by its tag to whoever downloads it, and a build by the
   # version built into it, which is what it holds against the newest
@@ -44,7 +39,6 @@ jobs:
             echo "::error::the tag is $GITHUB_REF_NAME, and the workspace builds version $version"
             exit 1
           fi
-
   check:
     name: Lint and test
     runs-on: ubuntu-24.04
@@ -57,7 +51,6 @@ jobs:
         run: cargo test --locked --workspace
       - name: Lint what runs on the phone
         run: cargo ndk -t arm64-v8a --platform 30 clippy --locked --workspace --all-targets -- -D warnings
-
   tools:
     name: Build the recovery service and the packer
     runs-on: ubuntu-24.04
@@ -85,7 +78,6 @@ jobs:
           path: tools/
           if-no-files-found: error
           retention-days: 1
-
   devices:
     name: List the devices
     runs-on: ubuntu-24.04
@@ -103,7 +95,6 @@ jobs:
           else
             echo "devices=$(basename -s .toml devices/*.toml | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
           fi
-
   recovery:
     name: Recovery for ${{ matrix.device }}
     needs: [tools, devices]
@@ -120,26 +111,24 @@ jobs:
           path: tools
       - name: Make the tools runnable
         run: chmod +x tools/skyward tools/skyward-pack
-      - name: Prepare stock recovery for senna / other devices keep original
+
+      - name: Prepare stock recovery
         id: stock
         run: |
           mkdir -p stock
           if [[ "${{ matrix.device }}" == "senna" ]]; then
-            # 你的GT Neo5 senna：直接下载release现成recovery.img
             DL_URL="https://github.com/CX520942011/skyward/releases/download/v0.5.2/recovery.GT.Neo5.RMX3706.img"
             for i in {1..5}; do
               if wget --no-verbose --timeout=45 --tries=1 -O stock/recovery.img "${DL_URL}"; then
                 break
               fi
-              echo "Retry $i"
+              echo "senna download retry $i"
               sleep 4
             done
-            [ -f stock/recovery.img ] || { echo "senna stock镜像下载失败"; exit 1; }
-            # 伪造输出变量骗过后续流程，原版需要 outputs.recovery outputs.version
+            [ -f stock/recovery.img ] || { echo "::error::senna stock镜像下载失败"; exit 1; }
             echo "recovery=skip-senna-external-img" >> $GITHUB_OUTPUT
             echo "version=skip-senna-external" >> $GITHUB_OUTPUT
           else
-            # 其他设备沿用官方原始逻辑
             tools/skyward-pack stock --config "devices/${{ matrix.device }}.toml" >> "$GITHUB_OUTPUT"
           fi
 
@@ -161,7 +150,8 @@ jobs:
         if: matrix.device != 'senna'
         env:
           RECOVERY: ${{ steps.stock.outputs.recovery }}
-        run: echo "$RECOVERY  stock/recovery.img" | sha256sum --check    
+        run: echo "$RECOVERY  stock/recovery.img" | sha256sum --check
+
       - name: Pack the recovery
         id: pack
         env:
@@ -175,14 +165,13 @@ jobs:
             --config "devices/$DEVICE.toml" --font resources/fonts/MiSansVF.ttf --mono resources/fonts/KirkMono-Regular.ttf \
             --mono-license resources/fonts/KirkMono-OFL.txt --out "out/$name.img"
           echo "name=$name" >> "$GITHUB_OUTPUT"
-      # The image is the whole partition, flashed as it is, and most of it
-      # is the room the recovery leaves empty; it is handed out zipped.
+
       - name: Zip the image
         working-directory: out
         env:
           NAME: ${{ steps.pack.outputs.name }}
         run: zip -9 "$NAME.zip" "$NAME.img"
-      # The artifact takes the zip's name.
+
       - uses: actions/upload-artifact@v7
         with:
           path: out/${{ steps.pack.outputs.name }}.zip
@@ -198,10 +187,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      # The devices' configurations say which phone each zip is for.
       - uses: actions/checkout@v7
-      # Each artifact is a zip, which the download keeps whole under its
-      # name, as it is handed out.
       - uses: actions/download-artifact@v8
         with:
           pattern: skyward-*
@@ -211,9 +197,6 @@ jobs:
       - name: Sum the zips
         working-directory: images
         run: sha256sum -- *.zip > SHA256SUMS
-      # Each zip shows on the release as the phone it is for, its model and
-      # then its codename, which is how people look for theirs; a device
-      # whose zip is missing stops the release.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
