@@ -1,48 +1,65 @@
+# Experimental Skyward port; NOT a tested recovery release.
+# Base: PGZ110_15.0.0.1600(CN01) template, adapted for RE5860 realme GT Neo5 RMX3708
+# Touch drivers are built‑in kernel, no external touch ko modules
+# Build command: skyward‑pack local stock_recovery_a.img device.toml
 [device]
-codename = "senna"
+codename = "RE5860"
 brand = "realme"
-model = "realme GT Neo5 (RMX3706)"
+model = "RMX3708"
 ab = true
 recovery_partition = "recovery"
+# Stock Realme libbinder uses Parcel SYST, using system binder_header for initial test
 binder_header = "system"
+# Stock fastboot's HIDL directory is UID0; binder remembers that UID until reboot.
+# Use the same UID for the installed directory, in either entry order.
 hidl_manager_root = true
 auto_open_data = true
-soc = { hans = "sm8475", hant = "Snapdragon 8+ Gen 1 Mobile Platform", en = "Snapdragon 8+ Gen 1 Mobile Platform" }
+soc = { en = "Snapdragon 8+ Gen1 (SM8475)" }
 model_prop = "ro.product.name"
-os_version_prop = "ro.build.display.ota"
+os_version_prop = "ro.build.display.id"
 
 [display]
+# Keep dimensions autodetected. Density comes from stock ramdisk prop.default.
+# Do not assume a panel variant merely from the SoC/model name.
 width = 0
 height = 0
 density = 451
 clock_offset_dp = 20
 
 [modules]
-sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
-load = [
-  "synaptics_tcm2",
-  "qcom-hv-haptics",
-  "haptic",
-  "haptic-feedback",
-  "swr_haptics_dlkm"
-]
+# Stock first stage already has modules.load.recovery and all panel/touch modules.
+# Touch drivers are built‑into kernel, no extra ko needed.
+# Do not load guessed touchscreen modules or Qualcomm Wi‑Fi drivers blindly.
+sources = ["recovery", "vendor_boot", "vendor_dlkm", "vendor"]
+load = []
+# Stock init already starts touch related services.
+# Do NOT start duplicate touch services here.
 
 [partitions]
-mounted = ["persist"]
+mounted = []
 
 [backup]
-efs = ["nvdata", "persist"]
-data_skipped = ["vendor/mcRegistry", "vendor/tee", "vendor/keymint", "vendor/gatekeeper"]
+efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]
+# These are deliberately conservative exclusions; review actual QTEE storage
+# on the device before any backup restore. Never restore RPMB/QTEE state.
+data_skipped = ["vendor/mcRegistry", "vendor/tee", "vendor/keymaster", "vendor/gatekeeper"]
+# No [stock]: use dumped local stock recovery image, skip OTA download
+# No [update]: upstream online ROM queries are Xiaomi‑specific.
+# Haptics uses audited standard input backend below.
+# WLAN is configured below from stock QCOM init/module/character‑device evidence.
+# KeyMint/Gatekeeper descriptors must come from the installed ROM, NOT Android
+# version overrides or another device's vendor blobs. See project README.zh‑CN.md.
 
 [wlan]
 protocol = "hidl"
-modules = ["cnss2", "icnss2", "wlan_firmware_service"]
+modules = ["cnss", "cnss_pci"]
+calibration_modules = []
 interface = "wlan0"
 supplicant = "/vendor/bin/hw/wpa_supplicant"
-libraries = ["/system/lib64/", "/vendor/lib64/", "/vendor/lib64/hw"]
+libraries = ["/system/lib64", "/vendor/lib64", "/vendor/lib64/hw"]
 service = "android.hardware.wifi.supplicant@1.4::ISupplicant/default"
 probe = "http://connectivitycheck.gstatic.com/generate_204"
 
 [haptics]
-resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
+backend = "input"
 strength = { lightest = 0.25, strongest = 0.75 }
